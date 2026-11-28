@@ -1,3 +1,4 @@
+import click
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager, jwt_required, create_access_token, get_jwt_identity
@@ -110,8 +111,7 @@ def init_database():
 
 # Rotas de Autenticação
 
-def auth_payload(needs_name=False):
-    payload = request.get_json(silent=True)
+def auth_fields(payload, needs_name=False):
     if not isinstance(payload, dict):
         return None
     email = payload.get("email")
@@ -155,41 +155,48 @@ def prevent_api_caching(response):
     return response
 
 
+def create_user(email, password, name):
+    with closing(get_db_connection()) as conn, conn:
+        result = conn.execute(
+            "INSERT INTO users (email, password_hash, name) VALUES (?, ?, ?) "
+            "ON CONFLICT(email) DO NOTHING RETURNING id",
+            (email, generate_password_hash(password), name),
+        ).fetchone()
+        return result["id"] if result else None
+
+
+@app.cli.command("create-user")
+@click.option("--email", prompt=True)
+@click.option("--name", prompt=True)
+@click.password_option()
+def provision_user(email, name, password):
+    """Create an account from the restricted host console."""
+    fields = auth_fields({"email": email, "password": password, "name": name}, needs_name=True)
+    if fields is None:
+        raise click.ClickException("Invalid fields. Use a valid email and a password of at least 12 characters.")
+    user_id = create_user(*fields)
+    if user_id is None:
+        raise click.ClickException("Email already registered.")
+    click.echo(f"Created user {user_id}.")
+
+
 @app.route('/api/register', methods=['POST'])
 def register():
     """Registra um novo usuário quando o ambiente permite."""
     if os.environ.get("EDITX_ALLOW_REGISTRATION") != "true":
         return jsonify({"error": "Registration is disabled"}), 403
     try:
-        fields = auth_payload(needs_name=True)
+        fields = auth_fields(request.get_json(silent=True), needs_name=True)
         if fields is None:
             return jsonify(error="Invalid registration fields"), 400
         email, password, name = fields
         if not allow_auth_attempt("register", email):
             return jsonify(error="Too many attempts"), 429
 
-        # Verificar se o email já existe
-        conn = get_db_connection()
-        existing_user = conn.execute(
-            'SELECT id FROM users WHERE email = ?', (email,)
-        ).fetchone()
-        
-        if existing_user:
-            conn.close()
-            return jsonify({'error': 'Email já cadastrado'}), 400
-        
-        # Criar hash da senha
-        password_hash = generate_password_hash(password)
-        
-        # Inserir novo usuário
-        cursor = conn.execute(
-            'INSERT INTO users (email, password_hash, name) VALUES (?, ?, ?)',
-            (email, password_hash, name)
-        )
-        user_id = cursor.lastrowid
-        conn.commit()
-        conn.close()
-        
+        user_id = create_user(email, password, name)
+        if user_id is None:
+            return jsonify({"error": "Email already registered"}), 400
+
         # Criar token JWT
         access_token = create_access_token(identity=str(user_id))
         
@@ -212,7 +219,7 @@ def register():
 def login():
     """Autentica um usuário"""
     try:
-        fields = auth_payload()
+        fields = auth_fields(request.get_json(silent=True))
         if fields is None:
             return jsonify(error="Invalid credentials format"), 400
         email, password, _ = fields
