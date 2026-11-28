@@ -1,6 +1,7 @@
 """One-time email verification and password recovery."""
 from base64 import b64decode
 from contextlib import closing
+from email.headerregistry import Address
 from email.message import EmailMessage
 from hashlib import sha256
 import os
@@ -40,7 +41,10 @@ def deliver(address, purpose, token):
     action = "Confirm your EditX email" if purpose == "verify" else "Reset your EditX password"
     message = EmailMessage()
     message["Subject"] = action
-    message["From"] = os.environ["EDITX_SMTP_FROM"]
+    message["From"] = Address(
+        display_name=os.environ.get("EDITX_SMTP_FROM_NAME", "EditX (não responda)"),
+        addr_spec=os.environ["EDITX_SMTP_FROM"],
+    )
     message["To"] = address
     message.set_content(f"{action}\n\n{ORIGIN}/auth/{route}#token={token}\n\nIgnore this message if you did not request it.")
     with smtplib.SMTP_SSL(os.environ["EDITX_SMTP_HOST"], int(os.environ.get("EDITX_SMTP_PORT", "465")),
