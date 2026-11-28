@@ -6,6 +6,10 @@ import sqlite3
 import os
 from datetime import datetime, timedelta
 import json
+import hashlib
+import hmac
+import time
+from contextlib import closing
 
 from edit_art import SCHEMA as ART_SCHEMA, blueprint as art_blueprint
 from sympla import SCHEMA as SYMPLA_SCHEMA, blueprint as sympla_blueprint
@@ -86,6 +90,14 @@ def init_database():
         )
     ''')
     
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS authentication_attempts (
+            bucket TEXT NOT NULL,
+            period INTEGER NOT NULL,
+            count INTEGER NOT NULL,
+            PRIMARY KEY (bucket, period)
+        )
+    """)
     conn.execute(ART_SCHEMA)
     conn.execute(SYMPLA_SCHEMA)
     conn.commit()
@@ -93,22 +105,64 @@ def init_database():
 
 # Rotas de Autenticação
 
+def auth_payload(needs_name=False):
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return None
+    email = payload.get("email")
+    password = payload.get("password")
+    name = payload.get("name") if needs_name else ""
+    if not all(isinstance(value, str) for value in (email, password, name)):
+        return None
+    email, name = email.strip().lower(), name.strip()
+    local, separator, domain = email.partition("@")
+    if not separator or not local or "." not in domain or "@" in domain or len(email) > 254:
+        return None
+    if any(char.isspace() or ord(char) < 32 for char in email):
+        return None
+    if not 1 <= len(password) <= 256 or (needs_name and (len(password) < 12 or not 1 <= len(name) <= 120)):
+        return None
+    return email, password, name
+
+
+def allow_auth_attempt(operation, email):
+    period = int(time.time()) // 600
+    email_tag = hmac.new(app.config["JWT_SECRET_KEY"].encode(), email.encode(), hashlib.sha256).hexdigest()
+    buckets = [(operation, 120), (f"{operation}:{email_tag}", 12)]
+    with closing(get_db_connection()) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute("DELETE FROM authentication_attempts WHERE period < ?", (period - 1,))
+        for bucket, limit in buckets:
+            count = conn.execute("""
+                INSERT INTO authentication_attempts (bucket, period, count) VALUES (?, ?, 1)
+                ON CONFLICT (bucket, period) DO UPDATE SET count = count + 1
+                RETURNING count
+            """, (bucket, period)).fetchone()[0]
+            if count > limit:
+                return False
+    return True
+
+
+@app.after_request
+def prevent_api_caching(response):
+    if request.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.route('/api/register', methods=['POST'])
 def register():
     """Registra um novo usuário quando o ambiente permite."""
     if os.environ.get("EDITX_ALLOW_REGISTRATION") != "true":
         return jsonify({"error": "Registration is disabled"}), 403
     try:
-        data = request.get_json()
-        
-        # Validações básicas
-        if not data.get('email') or not data.get('password') or not data.get('name'):
-            return jsonify({'error': 'Email, senha e nome são obrigatórios'}), 400
-        
-        email = data['email'].lower().strip()
-        password = data['password']
-        name = data['name'].strip()
-        
+        fields = auth_payload(needs_name=True)
+        if fields is None:
+            return jsonify(error="Invalid registration fields"), 400
+        email, password, name = fields
+        if not allow_auth_attempt("register", email):
+            return jsonify(error="Too many attempts"), 429
+
         # Verificar se o email já existe
         conn = get_db_connection()
         existing_user = conn.execute(
@@ -153,14 +207,13 @@ def register():
 def login():
     """Autentica um usuário"""
     try:
-        data = request.get_json()
-        
-        if not data.get('email') or not data.get('password'):
-            return jsonify({'error': 'Email e senha são obrigatórios'}), 400
-        
-        email = data['email'].lower().strip()
-        password = data['password']
-        
+        fields = auth_payload()
+        if fields is None:
+            return jsonify(error="Invalid credentials format"), 400
+        email, password, _ = fields
+        if not allow_auth_attempt("login", email):
+            return jsonify(error="Too many attempts"), 429
+
         # Buscar usuário no banco
         conn = get_db_connection()
         user = conn.execute(

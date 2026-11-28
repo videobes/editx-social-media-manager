@@ -79,6 +79,7 @@ def save_template():
         return jsonify(error=str(error)), 400
 
     with database() as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
         user = get_jwt_identity()
         count = conn.execute("SELECT count(*) FROM art_templates WHERE user_id = ?", (user,)).fetchone()[0]
         if count >= 20:
