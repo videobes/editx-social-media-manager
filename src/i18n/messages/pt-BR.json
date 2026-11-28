@@ -1,6 +1,8 @@
 {
   "pt-BR": "Português (Brasil)",
   "edit-art": {
+    "save-layout": "Salvar composição",
+    "layout-saved": "Composição salva",
     "title": "Edit Art",
     "error": "A operação falhou. Confira os campos e a área de segurança.",
     "name": "Nome do template",

@@ -468,6 +468,8 @@
   "menu-plugins-validation-description": "Checks and ensures input data meets required rules for accuracy and security.",
   "pt-BR": "Português (Brasil)",
   "edit-art": {
+    "save-layout": "Save layout",
+    "layout-saved": "Layout saved",
     "title": "Edit Art",
     "error": "The operation failed. Check the fields and safe area.",
     "name": "Template name",

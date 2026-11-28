@@ -12,7 +12,7 @@ import hmac
 import time
 from contextlib import closing
 
-from edit_art import SCHEMA as ART_SCHEMA, blueprint as art_blueprint
+from edit_art import LAYOUT_SCHEMA, SCHEMA as ART_SCHEMA, blueprint as art_blueprint
 from sympla import HISTORY_SCHEMA, SCHEMA as SYMPLA_SCHEMA, blueprint as sympla_blueprint
 
 app = Flask(__name__)
@@ -100,6 +100,7 @@ def init_database():
         )
     """)
     conn.execute(ART_SCHEMA)
+    conn.execute(LAYOUT_SCHEMA)
     conn.execute(SYMPLA_SCHEMA)
     conn.execute(HISTORY_SCHEMA)
     conn.execute("""

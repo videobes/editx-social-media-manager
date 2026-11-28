@@ -468,6 +468,8 @@
   "menu-plugins-validation-description": "Verifica y asegura que los datos ingresados cumplan con las reglas requeridas para precisión y seguridad.",
   "pt-BR": "Português (Brasil)",
   "edit-art": {
+    "save-layout": "Guardar composición",
+    "layout-saved": "Composición guardada",
     "title": "Edit Art",
     "error": "La operación falló. Revisa los campos y el área segura.",
     "name": "Nombre de la plantilla",

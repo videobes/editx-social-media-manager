@@ -12,6 +12,7 @@ interface Template {
   name: string;
   width: number;
   height: number;
+  settings: Partial<{ x: number; y: number; margin: number; size: number; align: string }>;
 }
 
 const formats = {
@@ -29,6 +30,7 @@ export default function EditArt() {
   const [format, setFormat] = useState<keyof typeof formats>("feed");
   const [preview, setPreview] = useState("");
   const [error, setError] = useState(false);
+  const [layoutSaved, setLayoutSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const template = templates.find(({ id }) => String(id) === selected);
 
@@ -51,6 +53,7 @@ export default function EditArt() {
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError(false);
+    setLayoutSaved(false);
     try {
       await action();
     } catch {
@@ -71,17 +74,21 @@ export default function EditArt() {
     });
   }
 
-  function render(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const settings = {
-      text: data.get("text"),
+  function layoutFields(form: HTMLFormElement) {
+    const data = new FormData(form);
+    return {
       align: data.get("align"),
       x: Number(data.get("x")),
       y: Number(data.get("y")),
       margin: Number(data.get("margin")),
       size: Number(data.get("size")),
     };
+  }
+
+  function render(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const settings = { ...layoutFields(event.currentTarget), text: data.get("text") };
     void run(async () => {
       const { data: image } = await axios.post<Blob>(
         `/edit-art/templates/${selected}/render`,
@@ -118,21 +125,32 @@ export default function EditArt() {
         <Paper sx={{ p: 3 }}>
           <Stack spacing={2}>
             <TextField select label={t("edit-art.template")} value={selected}
-              onChange={(event) => { setSelected(event.target.value); setPreview(""); }}>
+              onChange={(event) => { setSelected(event.target.value); setPreview(""); setLayoutSaved(false); }}>
               {templates.map(({ id, name }) => <MenuItem key={id} value={String(id)}>{name}</MenuItem>)}
             </TextField>
             {template && (
               <Stack key={template.id} component="form" onSubmit={render} spacing={2}>
                 <TextField name="text" label={t("edit-art.text")} multiline required inputProps={{ maxLength: 1000 }} />
-                <TextField select name="align" label={t("edit-art.align")} defaultValue="center">
+                <TextField select name="align" label={t("edit-art.align")} defaultValue={template.settings.align ?? "center"}>
                   {["left", "center", "right"].map((key) => <MenuItem key={key} value={key}>{t(`edit-art.${key}`)}</MenuItem>)}
                 </TextField>
                 <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-                  {Object.entries({ x: Math.floor(template.width / 2), y: 24, margin: 24, size: 48 }).map(([key, value]) => (
+                  {Object.entries({ x: Math.floor(template.width / 2), y: 24, margin: 24, size: 48, ...template.settings }).filter(([key]) => key !== "align").map(([key, value]) => (
                     <TextField key={key} name={key} label={t(`edit-art.${key}`)} type="number" required defaultValue={value} />
                   ))}
                 </Stack>
                 <Button type="submit" variant="contained" disabled={busy}>{t("edit-art.preview")}</Button>
+                <Button disabled={busy} onClick={(event) => {
+                  const form = event.currentTarget.closest("form");
+                  if (!form) return;
+                  const settings = layoutFields(form);
+                  void run(async () => {
+                    await axios.put(`/edit-art/templates/${selected}/layout`, settings);
+                    await refreshTemplates();
+                    setLayoutSaved(true);
+                  });
+                }}>{t("edit-art.save-layout")}</Button>
+                {layoutSaved && <Alert severity="success">{t("edit-art.layout-saved")}</Alert>}
                 {preview && (
                   <>
                     <Box component="img" src={preview} alt={t("edit-art.preview")} sx={{ maxWidth: "100%", alignSelf: "center" }} />

@@ -1,6 +1,7 @@
 """Authenticated storage and deterministic rendering for Edit Art."""
 from contextlib import closing
 from io import BytesIO
+import json
 
 from flask import Blueprint, jsonify, request, send_file
 from flask_jwt_extended import get_jwt_identity, jwt_required
@@ -22,6 +23,12 @@ CREATE TABLE IF NOT EXISTS art_templates (
     font BLOB
 )
 """
+LAYOUT_SCHEMA = """
+CREATE TABLE IF NOT EXISTS art_layouts (
+    template_id INTEGER PRIMARY KEY REFERENCES art_templates(id) ON DELETE CASCADE,
+    settings TEXT NOT NULL
+)
+"""
 
 
 def database():
@@ -34,10 +41,12 @@ def database():
 def list_templates():
     with database() as conn:
         rows = conn.execute(
-            "SELECT id, name, width, height FROM art_templates WHERE user_id = ? ORDER BY id DESC",
+            """SELECT id, name, width, height, settings FROM art_templates
+               LEFT JOIN art_layouts ON art_layouts.template_id = art_templates.id
+               WHERE user_id = ? ORDER BY id DESC""",
             (get_jwt_identity(),),
         )
-        return jsonify(templates=[dict(row) for row in rows])
+        return jsonify(templates=[dict(row, settings=json.loads(row["settings"] or "{}")) for row in rows])
 
 
 def validate_background(data, size):
@@ -103,22 +112,60 @@ def remove_template(template_id):
     return "", 204
 
 
-def render_png(template, data):
-    width, height = template["width"], template["height"]
+def layout_settings(data, width, height):
     margin = data.get("margin", 24)
     size = data.get("size", 48)
     x = data.get("x", width // 2)
     y = data.get("y", margin)
-    text = data.get("text")
     align = data.get("align", "center")
-    if not isinstance(text, str) or not 1 <= len(text) <= 1000 or text.count("\n") > 15:
-        raise ValueError("Provide text of at most 1000 characters and 16 lines")
     if not all(type(n) is int for n in (x, y, margin, size)) or not 6 <= size <= 256:
         raise ValueError("Invalid position, margin or font size")
     if not 0 <= margin < min(width, height) / 2 or not 0 <= x < width or not 0 <= y < height:
         raise ValueError("Position and margin must fit within the canvas")
     if align not in ("left", "center", "right"):
         raise ValueError("Invalid alignment")
+    return {"margin": margin, "size": size, "x": x, "y": y, "align": align}
+
+
+def find_template(conn, template_id):
+    return conn.execute(
+        """SELECT art_templates.*, settings FROM art_templates
+           LEFT JOIN art_layouts ON art_layouts.template_id = art_templates.id
+           WHERE id = ? AND user_id = ?""",
+        (template_id, get_jwt_identity()),
+    ).fetchone()
+
+
+@blueprint.put("/templates/<int:template_id>/layout")
+@jwt_required()
+def save_layout(template_id):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Expected layout settings"), 400
+    with database() as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        template = find_template(conn, template_id)
+        if template is None:
+            return jsonify(error="Template not found"), 404
+        try:
+            settings = layout_settings(data, template["width"], template["height"])
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        conn.execute(
+            """INSERT INTO art_layouts (template_id, settings) VALUES (?, ?)
+               ON CONFLICT (template_id) DO UPDATE SET settings = excluded.settings""",
+            (template_id, json.dumps(settings)),
+        )
+    return jsonify(settings=settings)
+
+
+def render_png(template, data):
+    width, height = template["width"], template["height"]
+    settings = layout_settings(data, width, height)
+    x, y, margin, size, align = (settings[key] for key in ("x", "y", "margin", "size", "align"))
+    text = data.get("text")
+    if not isinstance(text, str) or not 1 <= len(text) <= 1000 or text.count("\n") > 15:
+        raise ValueError("Provide text of at most 1000 characters and 16 lines")
 
     canvas = Image.new("RGB", (width, height), "#20162c")
     if template["background"]:
@@ -142,15 +189,13 @@ def render_png(template, data):
 @jwt_required()
 def render_template(template_id):
     with database() as conn:
-        template = conn.execute(
-            "SELECT * FROM art_templates WHERE id = ? AND user_id = ?", (template_id, get_jwt_identity())
-        ).fetchone()
+        template = find_template(conn, template_id)
     if template is None:
         return jsonify(error="Template not found"), 404
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify(error="Expected render settings"), 400
     try:
-        return send_file(render_png(template, data), mimetype="image/png", max_age=0)
+        return send_file(render_png(template, {**json.loads(template["settings"] or "{}"), **data}), mimetype="image/png", max_age=0)
     except (ValueError, OSError) as error:
         return jsonify(error=str(error)), 400
