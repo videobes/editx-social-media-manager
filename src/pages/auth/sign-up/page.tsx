@@ -18,7 +18,6 @@ import {
 } from "@mui/material";
 
 import Logo from "@/components/logo/logo";
-import { DEFAULTS } from "@/config";
 import NiCrossSquare from "@/icons/nexture/ni-cross-square";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -75,7 +74,7 @@ export default function Page() {
       const result = await register(values.name, values.email, values.password);
       
       if (result.success) {
-        navigate(DEFAULTS.appRoot);
+        navigate("/auth/get-verification");
       } else {
         setRegisterError(result.error || "Erro ao criar conta");
       }

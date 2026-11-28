@@ -71,6 +71,7 @@ const generateAuthRoutes = (): React.ReactElement[] => {
     <Route key="set-verification" path="set-verification" element={lazyLoad("/auth/set-verification")} />,
     <Route key="terms-and-conditions" path="terms-and-conditions" element={lazyLoad("/auth/terms-and-conditions")} />,
     <Route key="privacy-policy" path="privacy-policy" element={lazyLoad("/auth/privacy-policy")} />,
+    <Route key="data-deletion" path="data-deletion" element={lazyLoad("/auth/data-deletion")} />,
   ];
 };
 
@@ -89,6 +90,9 @@ const AppRoutes = () => {
       <Route element={<AppLayout />}>
         {/* Routes generated from menu items */}
         {mainRoutes}
+        <Route path="/admin/api-integrations" element={lazyLoad("/admin/api-integrations")} />
+        <Route path="/connected-accounts" element={lazyLoad("/connected-accounts")} />
+        <Route path="/editorial-calendar" element={lazyLoad("/editorial-calendar")} />
         {bottomRoutes}
       </Route>
       {/* Auth routes with AuthLayout */}
@@ -98,6 +102,7 @@ const AppRoutes = () => {
       </Route>
 
       {/* 404 route */}
+      <Route path="/data-deletion" element={lazyLoad("/auth/data-deletion")} />
       <Route path="/404" element={<NotFound />} />
       <Route path="*" element={<Navigate to="/404" replace />} />
     </Routes>

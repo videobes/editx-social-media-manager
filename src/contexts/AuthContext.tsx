@@ -6,6 +6,7 @@ interface User {
   name: string
   email: string
   plan: string
+  is_general_admin?: boolean
 }
 
 interface AuthContextType {
@@ -88,13 +89,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const register = async (name: string, email: string, password: string) => {
     try {
-      const response = await axios.post('/register', { name, email, password })
-      const { access_token, user } = response.data
-      
-      setToken(access_token)
-      setUser(user)
-      localStorage.setItem('token', access_token)
-      
+      await axios.post('/register', { name, email, password })
       return { success: true }
     } catch (error: any) {
       return { 
