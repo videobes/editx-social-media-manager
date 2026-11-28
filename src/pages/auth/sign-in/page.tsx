@@ -200,12 +200,12 @@ export default function Page() {
                   )}
                   
                   <Box className="flex flex-col gap-2">
-                    <Link
-                      to="/auth/password-reset"
+                    <a
+                      href="/auth/password-reset"
                       className="link-text-secondary link-underline-hover text-center text-sm font-semibold"
                     >
                       Esqueci minha senha
-                    </Link>
+                    </a>
                     <Button 
                       type="submit" 
                       variant="contained" 
