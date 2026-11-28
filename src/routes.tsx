@@ -90,6 +90,8 @@ const AppRoutes = () => {
       <Route element={<AppLayout />}>
         {/* Routes generated from menu items */}
         {mainRoutes}
+        <Route path="/admin" element={lazyLoad("/admin")} />
+        <Route path="/workspace" element={lazyLoad("/workspace")} />
         <Route path="/admin/api-integrations" element={lazyLoad("/admin/api-integrations")} />
         <Route path="/connected-accounts" element={lazyLoad("/connected-accounts")} />
         <Route path="/editorial-calendar" element={lazyLoad("/editorial-calendar")} />

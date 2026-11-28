@@ -572,5 +572,20 @@
     "schedule": "Hora prevista de publicación",
     "save": "Guardar borrador",
     "remove": "Eliminar borrador"
+  },
+  "homologation": {
+    "admin": "Administración de la plataforma",
+    "companies": "Empresas",
+    "members_one": "{{count}} miembro",
+    "members_other": "{{count}} miembros",
+    "users": "Usuarios",
+    "client": "Cliente",
+    "provisioned": "Activada para pruebas",
+    "verificationPending": "Confirmación de correo pendiente",
+    "automations": "Resumen de automatizaciones",
+    "sympla": "Eventos Sympla registrados",
+    "registrationOpen": "Registro público habilitado",
+    "registrationClosed": "Registro público deshabilitado",
+    "workspace": "Espacio de trabajo"
   }
 }

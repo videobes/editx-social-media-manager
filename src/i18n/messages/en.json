@@ -572,5 +572,20 @@
     "schedule": "Planned publication time",
     "save": "Save draft",
     "remove": "Delete draft"
+  },
+  "homologation": {
+    "admin": "Platform administration",
+    "companies": "Companies",
+    "members_one": "{{count}} member",
+    "members_other": "{{count}} members",
+    "users": "Users",
+    "client": "Client",
+    "provisioned": "Activated for review",
+    "verificationPending": "Email confirmation pending",
+    "automations": "Automation overview",
+    "sympla": "Recorded Sympla events",
+    "registrationOpen": "Public registration enabled",
+    "registrationClosed": "Public registration disabled",
+    "workspace": "Workspace"
   }
 }

@@ -13,7 +13,7 @@ interface AuthContextType {
   user: User | null
   loading: boolean
   isAuthenticated: boolean
-  login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>
+  login: (email: string, password: string) => Promise<{ success: boolean; error?: string; isGeneralAdmin?: boolean }>
   register: (name: string, email: string, password: string) => Promise<{ success: boolean; error?: string }>
   logout: () => void
 }
@@ -50,23 +50,24 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   }, [token])
 
-  // Verificar se usuário está logado ao carregar a aplicação
   useEffect(() => {
-    const checkAuth = async () => {
-      if (token) {
-        try {
-          const response = await axios.get('/me')
-          setUser(response.data.user)
-        } catch (error) {
-          // Token inválido, remover
-          localStorage.removeItem('token')
-          setToken(null)
-        }
-      }
+    const controller = new AbortController()
+    if (!token) {
       setLoading(false)
+      return () => controller.abort()
     }
-
-    checkAuth()
+    axios.get('/me', { signal: controller.signal })
+      .then(({ data }) => setUser(data.user))
+      .catch(() => {
+        if (controller.signal.aborted) return
+        localStorage.removeItem('token')
+        setToken(null)
+        setUser(null)
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
+    return () => controller.abort()
   }, [token])
 
   const login = async (email: string, password: string) => {
@@ -74,11 +75,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       const response = await axios.post('/login', { email, password })
       const { access_token, user } = response.data
       
+      axios.defaults.headers.common['Authorization'] = `Bearer ${access_token}`
       setToken(access_token)
       setUser(user)
       localStorage.setItem('token', access_token)
       
-      return { success: true }
+      return { success: true, isGeneralAdmin: user.is_general_admin === true }
     } catch (error: any) {
       return { 
         success: false, 
@@ -100,6 +102,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   }
 
   const logout = () => {
+    delete axios.defaults.headers.common['Authorization']
     setToken(null)
     setUser(null)
     localStorage.removeItem('token')

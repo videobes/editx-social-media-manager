@@ -32,9 +32,10 @@ export default function AppLayout() {
       <Main>
         <ContentWrapper>
           <nav aria-label="Integrations" className="flex gap-4">
+            <Link to="/workspace">{t("homologation.workspace")}</Link>
             <Link to="/connected-accounts">{t("integrations.accounts")}</Link>
             <Link to="/editorial-calendar">{t("editorial.title")}</Link>
-            {user?.is_general_admin && <Link to="/admin/api-integrations">{t("integrations.title")}</Link>}
+            {user?.is_general_admin && <Link to="/admin">{t("homologation.admin")}</Link>}
           </nav>
           <Suspense fallback={<Loading />}>
             <Outlet />

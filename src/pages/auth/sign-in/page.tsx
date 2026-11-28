@@ -20,7 +20,6 @@ import {
 } from "@mui/material";
 
 import Logo from "@/components/logo/logo";
-import { DEFAULTS } from "@/config";
 import NiCrossSquare from "@/icons/nexture/ni-cross-square";
 import NiEyeClose from "@/icons/nexture/ni-eye-close";
 import NiEyeOpen from "@/icons/nexture/ni-eye-open";
@@ -69,7 +68,7 @@ export default function Page() {
       const result = await login(values.email, values.password);
       
       if (result.success) {
-        navigate(DEFAULTS.appRoot);
+        navigate(result.isGeneralAdmin ? "/admin" : "/workspace", { replace: true });
       } else {
         setLoginError(result.error || "Erro ao fazer login");
       }
