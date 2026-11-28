@@ -20,6 +20,17 @@ CREATE TABLE IF NOT EXISTS sympla_events (
     PRIMARY KEY (user_id, original_id)
 )
 """
+HISTORY_SCHEMA = """
+CREATE TABLE IF NOT EXISTS sympla_event_revisions (
+    user_id INTEGER NOT NULL,
+    original_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    payload TEXT NOT NULL,
+    recorded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, original_id, revision),
+    FOREIGN KEY (user_id, original_id) REFERENCES sympla_events(user_id, original_id) ON DELETE CASCADE
+)
+"""
 THEATRE_ZONE = ZoneInfo("America/Sao_Paulo")
 WEEKDAYS = ("segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo")
 
@@ -81,6 +92,26 @@ def prepare_drafts(event):
     }
 
 
+def store_event(conn, user, event):
+    serialized = json.dumps(event, sort_keys=True)
+    row = conn.execute(
+        """INSERT INTO sympla_events (user_id, original_id, payload) VALUES (?, ?, ?)
+        ON CONFLICT (user_id, original_id) DO UPDATE SET
+          revision = sympla_events.revision + (sympla_events.payload <> excluded.payload),
+          updated_at = CASE WHEN sympla_events.payload <> excluded.payload
+                            THEN CURRENT_TIMESTAMP ELSE sympla_events.updated_at END,
+          payload = excluded.payload
+        RETURNING revision""",
+        (user, event["original_id"], serialized),
+    ).fetchone()
+    revision = row["revision"]
+    conn.execute(
+        "INSERT OR IGNORE INTO sympla_event_revisions (user_id, original_id, revision, payload) VALUES (?, ?, ?, ?)",
+        (user, event["original_id"], revision, serialized),
+    )
+    return revision
+
+
 @blueprint.post("/theatre/drafts")
 @jwt_required()
 def save_theatre_drafts():
@@ -90,14 +121,5 @@ def save_theatre_drafts():
     except ValueError as error:
         return jsonify(error=str(error)), 400
     with closing(get_db_connection()) as conn, conn:
-        row = conn.execute(
-            """INSERT INTO sympla_events (user_id, original_id, payload) VALUES (?, ?, ?)
-            ON CONFLICT (user_id, original_id) DO UPDATE SET
-              revision = sympla_events.revision + (sympla_events.payload <> excluded.payload),
-              updated_at = CASE WHEN sympla_events.payload <> excluded.payload
-                                THEN CURRENT_TIMESTAMP ELSE sympla_events.updated_at END,
-              payload = excluded.payload
-            RETURNING revision""",
-            (get_jwt_identity(), event["original_id"], json.dumps(event, sort_keys=True)),
-        ).fetchone()
-    return jsonify(event=event, revision=row["revision"], **prepare_drafts(event))
+        revision = store_event(conn, get_jwt_identity(), event)
+    return jsonify(event=event, revision=revision, **prepare_drafts(event))

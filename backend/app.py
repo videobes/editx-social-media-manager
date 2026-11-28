@@ -12,7 +12,7 @@ import time
 from contextlib import closing
 
 from edit_art import SCHEMA as ART_SCHEMA, blueprint as art_blueprint
-from sympla import SCHEMA as SYMPLA_SCHEMA, blueprint as sympla_blueprint
+from sympla import HISTORY_SCHEMA, SCHEMA as SYMPLA_SCHEMA, blueprint as sympla_blueprint
 
 app = Flask(__name__)
 app.register_blueprint(art_blueprint)
@@ -100,6 +100,11 @@ def init_database():
     """)
     conn.execute(ART_SCHEMA)
     conn.execute(SYMPLA_SCHEMA)
+    conn.execute(HISTORY_SCHEMA)
+    conn.execute("""
+        INSERT OR IGNORE INTO sympla_event_revisions (user_id, original_id, revision, payload)
+        SELECT user_id, original_id, revision, payload FROM sympla_events
+    """)
     conn.commit()
     conn.close()
 

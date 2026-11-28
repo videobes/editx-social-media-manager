@@ -1,0 +1,9 @@
+[Unit]
+Description=Poll configured Sympla events
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

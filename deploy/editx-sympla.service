@@ -1,0 +1,12 @@
+[Unit]
+Description=EditX Sympla producer event monitor
+ConditionPathExists=/opt/videobes/config/sympla-monitor.json
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/videobes/editx
+StandardInput=file:/opt/videobes/config/sympla-monitor.json
+ExecStart=/usr/bin/docker compose exec -T api python -m sympla_monitor
+TimeoutStartSec=3min
