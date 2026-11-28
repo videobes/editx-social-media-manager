@@ -29,8 +29,20 @@ PY
 docker compose exec -T api tar -C /data --exclude='./social_media.db' --exclude='./social_media.db-*' -cf - . > "$stage/data.tar"
 git rev-parse HEAD > "$stage/revision"
 config=(/opt/videobes/config/editx.env /opt/videobes/editx/compose.yaml /etc/apache2/sites-available/editx-preview.conf)
-for path in /opt/videobes/editx/.env /opt/videobes/config/sympla-monitor.json /opt/videobes/config/editx-backup.env; do
-    if [[ -f "$path" ]]; then
+optional=(
+    /opt/videobes/editx/.env
+    /opt/videobes/config/sympla-monitor.json
+    /opt/videobes/config/editx-backup.env
+    /etc/apache2/conf-available/videobes-servername.conf
+    /etc/apache2/sites-available/000-videobes-default.conf
+    /etc/apache2/sites-available/editx.conf
+    /etc/apache2/sites-available/editx-le-ssl.conf
+    /etc/letsencrypt/live/editx.videobes.com
+    /etc/letsencrypt/archive/editx.videobes.com
+    /etc/letsencrypt/renewal/editx.videobes.com.conf
+)
+for path in "${optional[@]}"; do
+    if [[ -e "$path" ]]; then
         config+=("$path")
     fi
 done
