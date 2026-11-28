@@ -19,6 +19,7 @@ from sympla import HISTORY_SCHEMA, SCHEMA as SYMPLA_SCHEMA, blueprint as sympla_
 from integrations import SCHEMAS as INTEGRATION_SCHEMAS, blueprint as integrations_blueprint, is_general_admin, set_general_admin
 import google_business
 import editorial
+import homologation
 
 app = Flask(__name__)
 app.register_blueprint(art_blueprint)
@@ -26,6 +27,8 @@ app.register_blueprint(sympla_blueprint)
 app.register_blueprint(integrations_blueprint)
 app.register_blueprint(account_email.blueprint)
 app.register_blueprint(editorial.blueprint)
+app.register_blueprint(homologation.blueprint)
+app.cli.add_command(homologation.provision_homologation)
 app.cli.add_command(set_general_admin)
 
 # Configurações
@@ -120,7 +123,7 @@ def init_database():
     conn.execute(SYMPLA_SCHEMA)
     conn.execute(HISTORY_SCHEMA)
     conn.execute(editorial.SCHEMA)
-    for schema in (*INTEGRATION_SCHEMAS, *account_email.SCHEMAS):
+    for schema in (*INTEGRATION_SCHEMAS, *account_email.SCHEMAS, *homologation.SCHEMAS):
         conn.execute(schema)
     conn.execute("""
         INSERT OR IGNORE INTO sympla_event_revisions (user_id, original_id, revision, payload)
