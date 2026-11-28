@@ -9,3 +9,6 @@
 !integrations.py
 !account_email.py
 !google_business.py
+!legal/
+!legal/*.md
+!editorial.py

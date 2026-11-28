@@ -18,12 +18,14 @@ from edit_art import LAYOUT_SCHEMA, SCHEMA as ART_SCHEMA, blueprint as art_bluep
 from sympla import HISTORY_SCHEMA, SCHEMA as SYMPLA_SCHEMA, blueprint as sympla_blueprint
 from integrations import SCHEMAS as INTEGRATION_SCHEMAS, blueprint as integrations_blueprint, is_general_admin, set_general_admin
 import google_business
+import editorial
 
 app = Flask(__name__)
 app.register_blueprint(art_blueprint)
 app.register_blueprint(sympla_blueprint)
 app.register_blueprint(integrations_blueprint)
 app.register_blueprint(account_email.blueprint)
+app.register_blueprint(editorial.blueprint)
 app.cli.add_command(set_general_admin)
 
 # Configurações
@@ -117,6 +119,7 @@ def init_database():
     conn.execute(LAYOUT_SCHEMA)
     conn.execute(SYMPLA_SCHEMA)
     conn.execute(HISTORY_SCHEMA)
+    conn.execute(editorial.SCHEMA)
     for schema in (*INTEGRATION_SCHEMAS, *account_email.SCHEMAS):
         conn.execute(schema)
     conn.execute("""

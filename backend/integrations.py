@@ -377,3 +377,18 @@ def oauth_callback(provider):
     response = redirect("/connected-accounts?result=" + status, code=303)
     response.delete_cookie("__Secure-editx-oauth", path="/api/integrations/", secure=True, httponly=True, samesite="Lax")
     return response
+
+
+@blueprint.get("/legal/<document>")
+@jwt_required(optional=True)
+def legal_document(document):
+    from pathlib import Path
+
+    files = {"privacy": "PRIVACIDADE.md", "terms": "TERMOS.md", "deletion": "EXCLUSAO.md"}
+    if document not in files:
+        abort(404)
+    if os.environ.get("EDITX_LEGAL_APPROVED") != "true" and not (
+        get_jwt_identity() and is_general_admin(get_jwt_identity())
+    ):
+        abort(404)
+    return jsonify(text=(Path(__file__).parent / "legal" / files[document]).read_text(encoding="utf-8"))
