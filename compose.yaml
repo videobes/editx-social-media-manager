@@ -1,0 +1,29 @@
+name: videobes-editx
+services:
+  api:
+    build: ./backend
+    env_file: ${EDITX_RUNTIME_ENV:-/opt/videobes/config/editx.env}
+    environment:
+      EDITX_DATABASE: /data/social_media.db
+    ports:
+      - "127.0.0.1:${EDITX_API_PORT:-3001}:3001"
+    volumes:
+      - database:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 384m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3001/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+    logging:
+      driver: local
+volumes:
+  database:

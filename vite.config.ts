@@ -9,5 +9,6 @@ export default defineConfig({
   plugins: [react(), tsconfigPaths(), tailwindcss()],
   server: {
     port: 5174,
+    proxy: { "/api": "http://127.0.0.1:3001" },
   },
 });

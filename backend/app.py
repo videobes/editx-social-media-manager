@@ -7,22 +7,30 @@ import os
 from datetime import datetime, timedelta
 import json
 
+from edit_art import SCHEMA as ART_SCHEMA, blueprint as art_blueprint
+from sympla import SCHEMA as SYMPLA_SCHEMA, blueprint as sympla_blueprint
+
 app = Flask(__name__)
+app.register_blueprint(art_blueprint)
+app.register_blueprint(sympla_blueprint)
 
 # Configurações
-app.config['JWT_SECRET_KEY'] = 'sua-chave-secreta-super-forte-aqui'  # Mude em produção
-app.config['JWT_ACCESS_TOKEN_EXPIRES'] = timedelta(hours=24)
+app.config['JWT_SECRET_KEY'] = os.environ['EDITX_JWT_SECRET']
+app.config['MAX_CONTENT_LENGTH'] = 256 * 1024
+app.config['JWT_ACCESS_TOKEN_EXPIRES'] = timedelta(hours=1)
 
 # Inicializar extensões
 jwt = JWTManager(app)
-CORS(app, origins="*")  # Permitir todas as origens para desenvolvimento
+if dev_origin := os.environ.get('EDITX_DEV_ORIGIN'):
+    CORS(app, origins=[dev_origin])
 
 # Configuração do banco de dados
-DATABASE = 'social_media.db'
+DATABASE = os.environ.get('EDITX_DATABASE', 'social_media.db')
 
 def get_db_connection():
     """Conecta ao banco de dados SQLite"""
     conn = sqlite3.connect(DATABASE)
+    conn.execute('PRAGMA foreign_keys = ON')
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -78,6 +86,8 @@ def init_database():
         )
     ''')
     
+    conn.execute(ART_SCHEMA)
+    conn.execute(SYMPLA_SCHEMA)
     conn.commit()
     conn.close()
 
@@ -85,7 +95,9 @@ def init_database():
 
 @app.route('/api/register', methods=['POST'])
 def register():
-    """Registra um novo usuário"""
+    """Registra um novo usuário quando o ambiente permite."""
+    if os.environ.get("EDITX_ALLOW_REGISTRATION") != "true":
+        return jsonify({"error": "Registration is disabled"}), 403
     try:
         data = request.get_json()
         
@@ -120,7 +132,7 @@ def register():
         conn.close()
         
         # Criar token JWT
-        access_token = create_access_token(identity=user_id)
+        access_token = create_access_token(identity=str(user_id))
         
         return jsonify({
             'message': 'Usuário criado com sucesso',
@@ -133,8 +145,9 @@ def register():
             }
         }), 201
         
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    except Exception:
+        app.logger.exception('EditX request failed')
+        return jsonify({'error': 'Internal server error'}), 500
 
 @app.route('/api/login', methods=['POST'])
 def login():
@@ -159,7 +172,7 @@ def login():
             return jsonify({'error': 'Email ou senha inválidos'}), 401
         
         # Criar token JWT
-        access_token = create_access_token(identity=user['id'])
+        access_token = create_access_token(identity=str(user['id']))
         
         return jsonify({
             'message': 'Login realizado com sucesso',
@@ -173,8 +186,9 @@ def login():
             }
         }), 200
         
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    except Exception:
+        app.logger.exception('EditX request failed')
+        return jsonify({'error': 'Internal server error'}), 500
 
 @app.route('/api/me', methods=['GET'])
 @jwt_required()
@@ -204,8 +218,9 @@ def get_current_user():
             }
         }), 200
         
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    except Exception:
+        app.logger.exception('EditX request failed')
+        return jsonify({'error': 'Internal server error'}), 500
 
 # Rotas de Redes Sociais
 
@@ -237,8 +252,9 @@ def get_social_accounts():
         
         return jsonify({'accounts': accounts_list}), 200
         
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    except Exception:
+        app.logger.exception('EditX request failed')
+        return jsonify({'error': 'Internal server error'}), 500
 
 @app.route('/api/social-accounts', methods=['POST'])
 @jwt_required()
@@ -266,8 +282,9 @@ def add_social_account():
             'account_id': account_id
         }), 201
         
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    except Exception:
+        app.logger.exception('EditX request failed')
+        return jsonify({'error': 'Internal server error'}), 500
 
 @app.route('/api/social-accounts/<int:account_id>', methods=['PUT'])
 @jwt_required()
@@ -307,8 +324,9 @@ def update_social_account(account_id):
         
         return jsonify({'message': 'Conta atualizada com sucesso'}), 200
         
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    except Exception:
+        app.logger.exception('EditX request failed')
+        return jsonify({'error': 'Internal server error'}), 500
 
 @app.route('/api/social-accounts/<int:account_id>', methods=['DELETE'])
 @jwt_required()
@@ -334,8 +352,9 @@ def delete_social_account(account_id):
         
         return jsonify({'message': 'Conta removida com sucesso'}), 200
         
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    except Exception:
+        app.logger.exception('EditX request failed')
+        return jsonify({'error': 'Internal server error'}), 500
 
 # Rotas de Posts
 
@@ -371,8 +390,9 @@ def get_posts():
         
         return jsonify({'posts': posts_list}), 200
         
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    except Exception:
+        app.logger.exception('EditX request failed')
+        return jsonify({'error': 'Internal server error'}), 500
 
 @app.route('/api/posts', methods=['POST'])
 @jwt_required()
@@ -410,8 +430,9 @@ def create_post():
             'post_id': post_id
         }), 201
         
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    except Exception:
+        app.logger.exception('EditX request failed')
+        return jsonify({'error': 'Internal server error'}), 500
 
 # Rota de Dashboard
 
@@ -472,18 +493,21 @@ def get_dashboard_data():
             'recent_posts': recent_posts_list
         }), 200
         
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+    except Exception:
+        app.logger.exception('EditX request failed')
+        return jsonify({'error': 'Internal server error'}), 500
 
 # Rota de teste
 @app.route('/api/health', methods=['GET'])
 def health_check():
     """Verifica se a API está funcionando"""
-    return jsonify({'status': 'OK', 'message': 'API funcionando corretamente'}), 200
+    conn = get_db_connection()
+    try:
+        conn.execute('SELECT 1 FROM users LIMIT 1').fetchone()
+    finally:
+        conn.close()
+    return jsonify({'status': 'OK'}), 200
 
 if __name__ == '__main__':
-    # Inicializar banco de dados
     init_database()
-    
-    # Executar aplicação
-    app.run(host='0.0.0.0', port=3001, debug=True)
+    app.run(host='127.0.0.1', port=3001)

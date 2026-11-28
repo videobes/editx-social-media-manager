@@ -23,3 +23,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local configuration and database files
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
+__pycache__/

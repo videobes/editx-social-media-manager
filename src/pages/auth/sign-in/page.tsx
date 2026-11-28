@@ -24,7 +24,6 @@ import { DEFAULTS } from "@/config";
 import NiCrossSquare from "@/icons/nexture/ni-cross-square";
 import NiEyeClose from "@/icons/nexture/ni-eye-close";
 import NiEyeOpen from "@/icons/nexture/ni-eye-open";
-import { useThemeContext } from "@/theme/theme-provider";
 import { useAuth } from "@/contexts/AuthContext";
 
 const validationSchema = yup.object({
@@ -55,7 +54,6 @@ export default function Page() {
   const [submitted, setSubmitted] = useState(false);
   const [loginError, setLoginError] = useState<string>("");
   const [isLoading, setIsLoading] = useState(false);
-  const { isDarkMode } = useThemeContext();
   const { login } = useAuth();
 
   const formik = useFormik({
