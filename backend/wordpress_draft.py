@@ -111,7 +111,15 @@ def main():
         if args.submit_draft:
             if not args.media_id or args.media_id < 1:
                 raise WordPressError("A positive --media-id is required")
-            client = WordPress(os.getenv("EDITX_WP_USER"), os.getenv("EDITX_WP_APP_PASSWORD"))
+            username, password = os.getenv("EDITX_WP_USER"), os.getenv("EDITX_WP_APP_PASSWORD")
+            if not (username and password):
+                from integrations import db, decrypt
+                with db() as conn:
+                    row = conn.execute("SELECT secrets FROM integration_apps WHERE provider='wordpress'").fetchone()
+                if row:
+                    config = decrypt(row["secrets"])
+                    username, password = config["username"], config["application_password"]
+            client = WordPress(username, password)
             result = submit_draft(client, event, args.media_id)
         else:
             result = prepare_drafts(event)["wordpress"]

@@ -1,4 +1,6 @@
 import click
+import smtplib
+import account_email
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager, jwt_required, create_access_token, get_jwt_identity
@@ -14,10 +16,15 @@ from contextlib import closing
 
 from edit_art import LAYOUT_SCHEMA, SCHEMA as ART_SCHEMA, blueprint as art_blueprint
 from sympla import HISTORY_SCHEMA, SCHEMA as SYMPLA_SCHEMA, blueprint as sympla_blueprint
+from integrations import SCHEMAS as INTEGRATION_SCHEMAS, blueprint as integrations_blueprint, is_general_admin, set_general_admin
+import google_business
 
 app = Flask(__name__)
 app.register_blueprint(art_blueprint)
 app.register_blueprint(sympla_blueprint)
+app.register_blueprint(integrations_blueprint)
+app.register_blueprint(account_email.blueprint)
+app.cli.add_command(set_general_admin)
 
 # Configurações
 app.config['JWT_SECRET_KEY'] = os.environ['EDITX_JWT_SECRET']
@@ -26,6 +33,13 @@ app.config['JWT_ACCESS_TOKEN_EXPIRES'] = timedelta(hours=1)
 
 # Inicializar extensões
 jwt = JWTManager(app)
+
+
+@jwt.token_in_blocklist_loader
+def stale_session(_header, payload):
+    pending, version = account_email.security(payload["sub"])
+    return pending or payload.get("session_version", 0) != version
+
 if dev_origin := os.environ.get('EDITX_DEV_ORIGIN'):
     CORS(app, origins=[dev_origin])
 
@@ -103,6 +117,8 @@ def init_database():
     conn.execute(LAYOUT_SCHEMA)
     conn.execute(SYMPLA_SCHEMA)
     conn.execute(HISTORY_SCHEMA)
+    for schema in (*INTEGRATION_SCHEMAS, *account_email.SCHEMAS):
+        conn.execute(schema)
     conn.execute("""
         INSERT OR IGNORE INTO sympla_event_revisions (user_id, original_id, revision, payload)
         SELECT user_id, original_id, revision, payload FROM sympla_events
@@ -156,13 +172,15 @@ def prevent_api_caching(response):
     return response
 
 
-def create_user(email, password, name):
+def create_user(email, password, name, pending=False):
     with closing(get_db_connection()) as conn, conn:
         result = conn.execute(
             "INSERT INTO users (email, password_hash, name) VALUES (?, ?, ?) "
             "ON CONFLICT(email) DO NOTHING RETURNING id",
             (email, generate_password_hash(password), name),
         ).fetchone()
+        if result and pending:
+            conn.execute("INSERT INTO account_security(user_id,pending_verification) VALUES (?,1)", (result["id"],))
         return result["id"] if result else None
 
 
@@ -194,24 +212,18 @@ def register():
         if not allow_auth_attempt("register", email):
             return jsonify(error="Too many attempts"), 429
 
-        user_id = create_user(email, password, name)
-        if user_id is None:
-            return jsonify({"error": "Email already registered"}), 400
+        if not account_email.enabled():
+            return jsonify(error="Email service unavailable"), 503
+        user_id = create_user(email, password, name, pending=True)
+        if user_id:
+            with closing(get_db_connection()) as conn, conn:
+                token = account_email.issue(conn, user_id, "verify")
+            try:
+                account_email.deliver(email, "verify", token)
+            except (OSError, ValueError, smtplib.SMTPException):
+                app.logger.warning("Verification email delivery failed")
+        return jsonify(verification_required=True), 202
 
-        # Criar token JWT
-        access_token = create_access_token(identity=str(user_id))
-        
-        return jsonify({
-            'message': 'Usuário criado com sucesso',
-            'access_token': access_token,
-            'user': {
-                'id': user_id,
-                'email': email,
-                'name': name,
-                'plan': 'free'
-            }
-        }), 201
-        
     except Exception:
         app.logger.exception('EditX request failed')
         return jsonify({'error': 'Internal server error'}), 500
@@ -238,7 +250,10 @@ def login():
             return jsonify({'error': 'Email ou senha inválidos'}), 401
         
         # Criar token JWT
-        access_token = create_access_token(identity=str(user['id']))
+        pending, version = account_email.security(user["id"])
+        if pending:
+            return jsonify(error="Confirm your email before signing in"), 403
+        access_token = create_access_token(identity=str(user["id"]), additional_claims={"session_version": version})
         
         return jsonify({
             'message': 'Login realizado com sucesso',
@@ -248,6 +263,7 @@ def login():
                 'email': user['email'],
                 'name': user['name'],
                 'plan': user['plan'],
+                'is_general_admin': is_general_admin(user['id']),
                 'avatar_url': user['avatar_url']
             }
         }), 200
@@ -279,6 +295,7 @@ def get_current_user():
                 'email': user['email'],
                 'name': user['name'],
                 'plan': user['plan'],
+                'is_general_admin': is_general_admin(user['id']),
                 'avatar_url': user['avatar_url'],
                 'created_at': user['created_at']
             }
