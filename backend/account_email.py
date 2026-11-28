@@ -1,4 +1,5 @@
 """One-time email verification and password recovery."""
+from base64 import b64decode
 from contextlib import closing
 from email.message import EmailMessage
 from hashlib import sha256
@@ -23,8 +24,15 @@ SCHEMAS = (
 )
 
 
+def smtp_password():
+    encoded = os.environ.get("EDITX_SMTP_PASSWORD_B64")
+    if encoded:
+        return b64decode(encoded, validate=True).decode()
+    return os.environ.get("EDITX_SMTP_PASSWORD", "")
+
+
 def enabled():
-    return all(os.environ.get("EDITX_SMTP_" + name) for name in ("HOST", "FROM", "USER", "PASSWORD"))
+    return bool(smtp_password()) and all(os.environ.get("EDITX_SMTP_" + name) for name in ("HOST", "FROM", "USER"))
 
 
 def deliver(address, purpose, token):
@@ -37,7 +45,7 @@ def deliver(address, purpose, token):
     message.set_content(f"{action}\n\n{ORIGIN}/auth/{route}#token={token}\n\nIgnore this message if you did not request it.")
     with smtplib.SMTP_SSL(os.environ["EDITX_SMTP_HOST"], int(os.environ.get("EDITX_SMTP_PORT", "465")),
                           timeout=7, context=ssl.create_default_context()) as smtp:
-        smtp.login(os.environ["EDITX_SMTP_USER"], os.environ["EDITX_SMTP_PASSWORD"])
+        smtp.login(os.environ["EDITX_SMTP_USER"], smtp_password())
         smtp.send_message(message)
 
 
