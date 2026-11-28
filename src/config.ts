@@ -3,7 +3,7 @@ import { ContentType, MenuType } from "@/types/types";
 
 export const DEFAULTS = {
   appRoot: "/dashboards/default",
-  locale: "en",
+  locale: "en" as const,
   themeColor: "theme-purple" as ThemeVariant,
   themeMode: "system" as ModeVariant,
   contentType: ContentType.Boxed,

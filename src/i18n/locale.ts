@@ -1,16 +1,25 @@
 import Cookies from "js-cookie";
 
 import { DEFAULTS } from "@/config";
-import { COOKIE_KEYS, LocaleOption } from "@/constants";
+import { COOKIE_KEYS, LOCALES, LocaleOption } from "@/constants";
 import i18n from "@/i18n/i18n";
 
 // Get client locale from cookie
 export function getClientLocale(): LocaleOption {
-  return (Cookies.get(COOKIE_KEYS.locale) as LocaleOption) || DEFAULTS.locale;
+  const saved = LOCALES.find((locale) => locale === Cookies.get(COOKIE_KEYS.locale));
+  if (saved) return saved;
+
+  for (const language of navigator.languages) {
+    const primary = language.toLowerCase().split("-")[0];
+    if (primary === "pt") return "pt-BR";
+    const supported = LOCALES.find((locale) => locale === primary);
+    if (supported) return supported;
+  }
+  return DEFAULTS.locale;
 }
 
 // Set client locale in cookie
 export function setClientLocale(locale: LocaleOption) {
   i18n.changeLanguage(locale);
-  Cookies.set(COOKIE_KEYS.locale, locale, { sameSite: "lax" });
+  Cookies.set(COOKIE_KEYS.locale, locale, { sameSite: "lax", expires: 365 });
 }

@@ -1,0 +1,32 @@
+{
+  "pt-BR": "Português (Brasil)",
+  "edit-art": {
+    "title": "Edit Art",
+    "error": "A operação falhou. Confira os campos e a área de segurança.",
+    "name": "Nome do template",
+    "format": "Formato",
+    "feed": "Feed",
+    "stories": "Stories",
+    "website": "Site",
+    "custom": "Personalizado",
+    "width": "Largura (px)",
+    "height": "Altura (px)",
+    "background": "Fundo (PNG/JPEG)",
+    "font": "Fonte (TTF/OTF)",
+    "save": "Salvar template",
+    "template": "Template salvo",
+    "text": "Texto",
+    "align": "Alinhamento",
+    "left": "Esquerda",
+    "center": "Centro",
+    "right": "Direita",
+    "x": "X (px)",
+    "y": "Y (px)",
+    "margin": "Margem de segurança (px)",
+    "size": "Tamanho da fonte (px)",
+    "preview": "Pré-visualizar",
+    "download": "Baixar PNG",
+    "remove": "Excluir template"
+  },
+  "user-language": "Idioma"
+}

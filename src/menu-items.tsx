@@ -6,6 +6,12 @@ import { MenuItem } from "@/types/types";
 
 export const leftMenuItems: MenuItem[] = [
   {
+    id: "edit-art",
+    icon: "NiTextarea",
+    label: "edit-art.title",
+    href: "/edit-art",
+  },
+  {
     id: "dashboards",
     icon: "NiHome",
     label: "menu-dashboards",

@@ -7,8 +7,11 @@ import en from "@/i18n/messages/en.json";
 import es from "@/i18n/messages/es.json";
 import fr from "@/i18n/messages/fr.json";
 
+import ptBR from "@/i18n/messages/pt-BR.json";
+
 i18n.use(initReactI18next).init({
   resources: {
+    "pt-BR": { translation: ptBR },
     en: { translation: en },
     de: { translation: de },
     es: { translation: es },

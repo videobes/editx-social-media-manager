@@ -37,7 +37,7 @@ export default function UserLanguageSwitch() {
         <div className="w-full"> {t("user-language")}</div>
         <Chip
           size="small"
-          avatar={<Avatar alt={t(locale)} src={`/images/flags/${locale}.jpg`} />}
+          avatar={<Avatar alt={t(locale)} src={locale === "pt-BR" ? undefined : `/images/flags/${locale}.jpg`}>{locale === "pt-BR" ? "BR" : undefined}</Avatar>}
           label={t(locale)}
           variant="outlined"
         />
@@ -90,6 +90,16 @@ export default function UserLanguageSwitch() {
             <Avatar className="nano" alt="Spanish" src="/images/flags/es.jpg" />
           </ListItemIcon>
           {t("es")}
+        </MenuItem>
+        <MenuItem
+          className={cn(locale === "pt-BR" && "active")}
+          onClick={() => {
+            handleCloseLang();
+            handleOnChangeLocale("pt-BR");
+          }}
+        >
+          <ListItemIcon><Avatar className="nano">BR</Avatar></ListItemIcon>
+          {t("pt-BR")}
         </MenuItem>
         <MenuItem
           className={cn(locale === "fr" && "active")}
