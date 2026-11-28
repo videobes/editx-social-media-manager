@@ -37,6 +37,7 @@ optional=(
     /etc/apache2/sites-available/000-videobes-default.conf
     /etc/apache2/sites-available/editx.conf
     /etc/apache2/sites-available/editx-le-ssl.conf
+    /etc/letsencrypt/renewal-hooks/deploy/editx-apache
     /etc/letsencrypt/live/editx.videobes.com
     /etc/letsencrypt/archive/editx.videobes.com
     /etc/letsencrypt/renewal/editx.videobes.com.conf
