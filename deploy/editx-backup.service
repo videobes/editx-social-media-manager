@@ -1,0 +1,9 @@
+[Unit]
+Description=Videobes EditX local backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/opt/videobes/config/editx-backup.env
+ExecStart=/opt/videobes/editx/deploy/backup.sh
